@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ultimate Smart Notes</title>
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect x=%2210%22 y=%2210%22 width=%2280%22 height=%2280%22 rx=%2220%22 fill=%22%231e1e1e%22 stroke=%22%237c4dff%22 stroke-width=%225%22/><path d=%22M35 35 L65 35 L65 65 L35 65 Z%22 fill=%22%237c4dff%22/></svg>">
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']],
+                processEscapes: true
+            },
+            svg: { fontCache: 'global' }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        /* --- CORE THEME --- */
+        :root {
+            --bg-base: #1e1e1e;       
+            --bg-surface: #252526;    
+            --border: #333333;        
+            --text-main: #d4d4d4;     
+            --accent: #7c4dff;        
+            --accent-hover: #6b42dc;
+            --grid-color: #555555; 
+            --code-bg: #2d2d2d;
+            --code-text: #ce9178;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            height: 100dvh; 
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; 
+        }
+
+        /* --- HEADER --- */
+        header {
+            flex: 0 0 auto;
+            background-color: rgba(30, 30, 30, 0.98); 
+            border-bottom: 1px solid var(--border);
+            padding: 8px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 1000;
+        }
+
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            gap: 10px;
+        }
+
+        input.doc-title {
+            background: transparent;
+            border: 1px solid transparent;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: 4px;
+            flex: 1;
+            min-width: 50px;
+        }
+        input.doc-title:focus { border-color: var(--accent); outline: none; background: var(--bg-surface); }
+
+        .btn-group { display: flex; gap: 8px; align-items: center; }
+
+        select.pdf-mode {
+            background-color: #333;
+            color: white;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 12px;
+            cursor: pointer;
+            outline: none;
+        }
+
+        button {
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            color: white;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+        }
+        
+        .btn-save { background-color: var(--accent); }
+        .btn-tool { background-color: #3a3a3a; border: 1px solid #444; }
+        .btn-tool:hover { background-color: #4a4a4a; }
+        
+        /* --- COLOR BAR --- */
+        .color-bar {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            overflow-x: auto;
+            padding-bottom: 2px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .color-swatch {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid #444;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: transform 0.1s;
+        }
+        .color-swatch:active { transform: scale(0.9); }
+        #customColorPicker { width: 0; height: 0; opacity: 0; position: absolute; }
+        .color-label { font-size: 12px; color: #888; margin-right: 5px; }
+
+        /* --- LAYOUT --- */
+        .container {
+            display: flex;
+            flex-direction: row; 
+            flex: 1 1 auto;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .editor-pane {
+            flex: 1;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background-color: var(--bg-base);
+        }
+
+        textarea {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-base);
+            color: #dcdcdc;
+            border: none;
+            padding: 20px;
+            resize: none;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            outline: none;
+            overflow-y: auto;
+        }
+
+        .preview-pane {
+            flex: 1;
+            padding: 40px;
+            background-color: var(--bg-base); 
+            color: var(--text-main);
+            overflow-y: auto;
+            overflow-wrap: break-word;
+        }
+
+        /* --- MARKDOWN STYLING --- */
+        .preview-pane h1, .preview-pane h2 { border-bottom: 1px solid var(--border); padding-bottom: 5px; color: white; margin-top: 1em; }
+        .preview-pane code { background: var(--code-bg); padding: 2px 5px; border-radius: 4px; color: var(--code-text); font-family: monospace; }
+        .preview-pane pre { background: var(--code-bg); padding: 15px; border-radius: 6px; overflow-x: auto; border: 1px solid var(--border); }
+        .preview-pane blockquote { border-left: 3px solid var(--accent); padding-left: 15px; color: #aaa; }
+        .preview-pane img { max-width: 100%; border-radius: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .preview-pane table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        .preview-pane th, .preview-pane td { border: 1px solid var(--grid-color); padding: 10px; text-align: left; }
+        .preview-pane th { background-color: #333; font-weight: bold; color: white; }
+
+        /* --- PRINT STYLES --- */
+        @media print {
+            header, .editor-pane, .btn-group { display: none !important; }
+            body, .container, .preview-pane { display: block !important; height: auto !important; width: 100% !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+            body { background-color: white !important; color: black !important; }
+            .preview-pane { color: black !important; padding: 0 !important; }
+            .preview-pane h1, .preview-pane h2 { border-bottom: 2px solid #000 !important; color: black !important; }
+            .preview-pane code, .preview-pane pre { border: 1px solid #ccc !important; background: none !important; color: black !important; }
+            .preview-pane table, .preview-pane th, .preview-pane td { border: 1px solid black !important; color: black !important; }
+            
+            body.print-dark-mode {
+                background-color: #1e1e1e !important;
+                color: #d4d4d4 !important;
+                -webkit-print-color-adjust: exact; 
+                print-color-adjust: exact;
+            }
+            body.print-dark-mode .preview-pane { background-color: #1e1e1e !important; }
+            body.print-dark-mode .preview-pane h1, body.print-dark-mode .preview-pane h2 { border-bottom: 1px solid #333 !important; color: white !important; }
+            body.print-dark-mode .preview-pane code { background-color: #2d2d2d !important; color: #ce9178 !important; border: none !important; }
+            body.print-dark-mode .preview-pane pre { background-color: #2d2d2d !important; border: 1px solid #333 !important; color: #d4d4d4 !important; }
+            body.print-dark-mode .preview-pane table, body.print-dark-mode .preview-pane td { border: 1px solid #555 !important; }
+        }
+    </style>
+</head><body>
+
+    <input type="file" id="imageInput" accept="image/*" style="display: none;">
+    <input type="file" id="importProjectInput" accept="*/*" style="display: none;">
+
+    <header>
+        <div class="top-row">
+            <input type="text" id="fileName" class="doc-title" placeholder="Untitled Note">
+            <div class="btn-group">
+                <button class="btn-tool" id="btnExport" title="Save Project (JSON)">↓ Save Proj</button>
+                <button class="btn-tool" id="btnImport" title="Open Project (JSON)">↑ Open Proj</button>
+                <button class="btn-tool" id="btnReset" title="Clear all and start new">Reset</button>
+                <div style="width:1px; height:20px; background:#444; margin:0 5px;"></div>
+                <button class="btn-tool" id="btnImg">+ Image</button>
+                <select id="pdfMode" class="pdf-mode">
+                    <option value="light">PDF: Light</option>
+                    <option value="dark">PDF: Elegant Dark</option>
+                </select>
+                <button class="btn-save" id="btnSave">Save PDF</button>
+            </div>
+        </div>
+
+        <div class="color-bar">
+            <span class="color-label">Color:</span>
+            <div class="color-swatch" style="background: #ff5252;" onclick="window.applySmartColor('#ff5252')"></div>
+            <div class="color-swatch" style="background: #ffab40;" onclick="window.applySmartColor('#ffab40')"></div>
+            <div class="color-swatch" style="background: #ffd740;" onclick="window.applySmartColor('#ffd740')"></div>
+            <div class="color-swatch" style="background: #69f0ae;" onclick="window.applySmartColor('#69f0ae')"></div>
+            <div class="color-swatch" style="background: #40c4ff;" onclick="window.applySmartColor('#40c4ff')"></div>
+            <div class="color-swatch" style="background: #e040fb;" onclick="window.applySmartColor('#e040fb')"></div>
+            <div style="position:relative; margin-left: 5px;">
+                <input type="color" id="customColorPicker" onchange="window.applySmartColor(this.value)">
+                <button class="btn-tool" style="padding: 2px 10px; font-size:11px;" onclick="document.getElementById('customColorPicker').click()">Custom</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="editor-pane">
+            <textarea id="inputArea" placeholder="# Ultimate Note Editor&#10;&#10;Try renaming this file in the top box and saving!&#10;&#10;$$ \int x dx = \frac{x^2}{2} + C $$"></textarea>
+        </div>
+        <div class="preview-pane" id="preview">
+            <p style="opacity: 0.5;">Preview...</p>
+        </div>
+    </div><script>
+    document.addEventListener("DOMContentLoaded", () => {
+    // --- ELEMENTS ---
+    const inputArea = document.getElementById('inputArea');
+    const previewDiv = document.getElementById('preview');
+    const fileNameInput = document.getElementById('fileName');
+    const pdfModeSelect = document.getElementById('pdfMode');
+    
+    const btnSave = document.getElementById('btnSave');
+    const btnImg = document.getElementById('btnImg');
+    const btnExport = document.getElementById('btnExport');
+    const btnImport = document.getElementById('btnImport');
+    const btnReset = document.getElementById('btnReset'); // New Button
+    
+    const imageInput = document.getElementById('imageInput');
+    const importProjectInput = document.getElementById('importProjectInput');
+    
+    // --- STATE ---
+    let imageStore = new Map();
+    let imgCounter = 1;
+    let userHasRenamed = false; 
+    
+    // --- LOCAL STORAGE KEY ---
+    const STORAGE_KEY = 'ultimate_smart_notes_data';
+    
+    // --- LOAD FROM LOCAL STORAGE ---
+    function loadFromLocalStorage() {
+    try {
+    const savedData = localStorage.getItem(STORAGE_KEY);
+    if (savedData) {
+    const parsed = JSON.parse(savedData);
+    
+    if (parsed.content !== undefined) inputArea.value = parsed.content;
+    if (parsed.title) {
+    fileNameInput.value = parsed.title;
+    document.title = parsed.title;
+    userHasRenamed = parsed.userHasRenamed || true;
+    }
+    if (parsed.images) imageStore = new Map(parsed.images);
+    if (parsed.counter) imgCounter = parsed.counter;
+    
+    console.log("Restored from Local Storage");
+    }
+    } catch (e) {
+    console.error("Failed to load local storage data", e);
+    }
+    }
+    
+    // Call load immediately on start
+    loadFromLocalStorage();
+    
+    // --- SAVE TO LOCAL STORAGE ---
+    function saveToLocalStorage() {
+    try {
+    const dataToSave = {
+    title: fileNameInput.value,
+    content: inputArea.value,
+    images: Array.from(imageStore.entries()), 
+    counter: imgCounter,
+    userHasRenamed: userHasRenamed
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    } catch (e) {
+    console.warn("Storage quota exceeded or error saving to local storage.", e);
+    }
+    }
+    
+    // --- RESET FUNCTIONALITY ---
+    btnReset.addEventListener('click', () => {
+    if(confirm("Are you sure you want to RESET? This will clear your current note and images.")) {
+    // 1. Clear State
+    inputArea.value = "";
+    fileNameInput.value = "";
+    document.title = "Ultimate Smart Notes";
+    userHasRenamed = false;
+    imageStore.clear();
+    imgCounter = 1;
+    
+    // 2. Clear Storage
+    localStorage.removeItem(STORAGE_KEY);
+    
+    // 3. Render Empty State
+    renderContent();
+    }
+    });
+    
+    // --- RENDER LOGIC (With Debounce for Lag Fix) ---
+    function renderContent() {
+    let rawText = inputArea.value;
+    
+    // 1. Protect Math
+    const mathMap = new Map();
+    let mathCounter = 0;
+    const mathRegex = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$([^\$\n]+?)(?<!\\)\$)/g;
+    rawText = rawText.replace(mathRegex, function(match) {
+    const token = `MATHQ${mathCounter++}QMATH`;
+    mathMap.set(token, match);
+    return token;
+    });
+    
+    // 2. Inject Images
+    rawText = rawText.replace(/\{\{img_(\d+)(?:\|([^|}]+))?(?:\|([^}]+))?\}\}/g, function(match, id, size, align) {
+    const imgData = imageStore.get(parseInt(id));
+    if (imgData) {
+    let cssSize = size ? size.trim() : "300px";
+    let cssAlign = align ? align.trim().toLowerCase() : "center";
+    let styleAttr = `width: ${cssSize}; max-width: 100%;`;
+    if (cssAlign === 'left') styleAttr += ` float: left; margin: 0 20px 10px 0;`;
+    else if (cssAlign === 'right') styleAttr += ` float: right; margin: 0 0 10px 20px;`;
+    else styleAttr += ` display: block; margin: 10px auto;`;
+    return `<img src="${imgData}" style="${styleAttr}" class="embedded-img" />`;
+    }
+    return `<span style="color:red; border:1px solid red;">[Img ${id} Lost]</span>`;
+    });
+    
+    // 3. Markdown
+    let html = marked.parse(rawText);
+    
+    // 4. Restore Math
+    html = html.replace(/MATHQ\d+QMATH/g, function(token) { return mathMap.get(token); });
+    previewDiv.innerHTML = html;
+    
+    // 5. MathJax
+    if (window.MathJax && window.MathJax.typesetPromise) {
+    MathJax.typesetPromise([previewDiv]).catch(err => console.log(err));
+    }
+    
+    // 6. Auto-Title
+    if (!userHasRenamed && fileNameInput.value.trim() === "") {
+    const headerMatch = inputArea.value.match(/^#\s+(.*)$/m);
+    if (headerMatch && headerMatch[1]) {
+    const foundTitle = headerMatch[1].trim();
+    fileNameInput.value = foundTitle;
+    document.title = foundTitle;
+    }
+    }
+    }
+    
+    // Debounce (Lag Fix) & Auto-Save
+    let renderTimeout;
+    inputArea.addEventListener('input', () => {
+    clearTimeout(renderTimeout);
+    renderTimeout = setTimeout(() => {
+    renderContent();
+    saveToLocalStorage(); // Auto-save after typing stops
+    }, 300);
+    });
+    
+    // Scroll Sync
+    inputArea.addEventListener('scroll', function() {
+    const percentage = this.scrollTop / (this.scrollHeight - this.offsetHeight);
+    previewDiv.scrollTop = percentage * (previewDiv.scrollHeight - previewDiv.offsetHeight);
+    });
+    
+    // Title Handler
+    fileNameInput.addEventListener('input', function() {
+    if (this.value.trim() !== "") {
+    userHasRenamed = true;
+    document.title = this.value.trim();
+    } else {
+    userHasRenamed = false; 
+    document.title = "Untitled Note";
+    }
+    saveToLocalStorage(); // Save title changes immediately
+    });
+    
+    // --- EXPORT ---
+    btnExport.addEventListener('click', () => {
+    const projectData = {
+    title: fileNameInput.value,
+    content: inputArea.value,
+    images: Array.from(imageStore.entries()), 
+    counter: imgCounter
+    };
+    
+    const jsonString = JSON.stringify(projectData);
+    const blob = new Blob([jsonString], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    
+    const downloadAnchorNode = document.createElement('a');
+    downloadAnchorNode.href = url;
+    const saveName = (fileNameInput.value.trim() || "note") + ".json";
+    downloadAnchorNode.download = saveName;
+    
+    document.body.appendChild(downloadAnchorNode);
+    downloadAnchorNode.click();
+    
+    document.body.removeChild(downloadAnchorNode);
+    URL.revokeObjectURL(url);
+    });
+    
+    // --- IMPORT ---
+    btnImport.addEventListener('click', () => {
+    importProjectInput.click();
+    });
+    
+    importProjectInput.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    if(file.name.toLowerCase().endsWith('.pdf')) {
+    alert("PDFs are read-only. Please select a .json Project File to edit.");
+    this.value = '';
+    return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+    try {
+    const projectData = JSON.parse(evt.target.result);
+    
+    inputArea.value = projectData.content || "";
+    fileNameInput.value = projectData.title || "";
+    document.title = projectData.title || "Untitled Note";
+    if(projectData.title) userHasRenamed = true;
+    
+    if (projectData.images) {
+    imageStore = new Map(projectData.images);
+    } else {
+    imageStore = new Map();
+    }
+    imgCounter = projectData.counter || 1;
+    
+    renderContent();
+    saveToLocalStorage(); // Save imported project to local storage
+    alert("Project Loaded Successfully!");
+    } catch (err) {
+    console.error(err);
+    alert("Error: Could not read project file. The file might be corrupted or empty.");
+    }
+    };
+    reader.readAsText(file);
+    this.value = ''; 
+    });
+    
+    // --- IMAGES ---
+    btnImg.addEventListener('click', () => imageInput.click());
+    imageInput.addEventListener('change', function() {
+    if (this.files && this.files[0]) processImage(this.files[0]);
+    this.value = ''; 
+    });
+    inputArea.addEventListener('paste', (e) => {
+    const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+    for (let i = 0; i < items.length; i++) {
+    if (items[i].type.indexOf('image') === 0) {
+    e.preventDefault();
+    processImage(items[i].getAsFile());
+    return;
+    }
+    }
+    });
+    
+    function processImage(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+    const currentId = imgCounter++;
+    imageStore.set(currentId, e.target.result);
+    const shortTag = `\n{{img_${currentId}|300px|center}}\n`; 
+    insertAtCursor(inputArea, shortTag);
+    renderContent();
+    saveToLocalStorage(); // Save immediately after adding image
+    };
+    reader.readAsDataURL(file);
+    }
+    
+    function insertAtCursor(textarea, text) {
+    const startPos = textarea.selectionStart;
+    const endPos = textarea.selectionEnd;
+    textarea.value = textarea.value.substring(0, startPos) + text + textarea.value.substring(endPos);
+    textarea.selectionStart = textarea.selectionEnd = startPos + text.length;
+    textarea.focus();
+    }
+    
+    // --- COLOR & PDF ---
+    window.applySmartColor = function(color) {
+    const start = inputArea.selectionStart;
+    const end = inputArea.selectionEnd;
+    if (start === end) { alert("Select text first!"); return; }
+    const rawSelection = inputArea.value.substring(start, end);
+    const lines = rawSelection.split('\n');
+    const processedLines = lines.map(line => {
+    const structuralMatch = line.match(/^(\s*)(#{1,6}|[-*+]|\d+\.)(\s+)(.*)$/);
+    if (structuralMatch) {
+    return `${structuralMatch[1]}${structuralMatch[2]}${structuralMatch[3]}<span style="color: ${color}">${structuralMatch[4]}</span>`;
+    } else if (line.trim() !== "") {
+    return `<span style="color: ${color}">${line}</span>`;
+    }
+    return line;
+    });
+    inputArea.setRangeText(processedLines.join('\n'), start, end, 'select');
+    renderContent();
+    saveToLocalStorage(); // Save after color change
+    };
+    
+    pdfModeSelect.addEventListener('change', () => {
+    if (pdfModeSelect.value === 'dark') document.body.classList.add('print-dark-mode');
+    else document.body.classList.remove('print-dark-mode');
+    });
+    
+    btnSave.addEventListener('click', () => {
+    renderContent();
+    setTimeout(() => { window.print(); }, 500); 
+    });
+    
+    renderContent();
+    });
+    </script>
+    </body>
+    </html>
